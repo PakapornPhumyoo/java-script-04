@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AniList Top Anime</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            /* Monochrome Palette with an accent color */
+            --bg-color: #121212; /* Darkest background */
+            --card-bg-color: #1e1e1e; /* Slightly lighter card background */
+            --text-color: #e0e0e0; /* Light gray for general text */
+            --primary-color: #ab1dcf; /* Vibrant purple for highlights and accent */
+            --secondary-color: #aaaaaa; /* Medium gray for secondary text */
+        }
+
+        body {
+            font-family: 'Anuphan', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            padding: 40px 0;
+            border-bottom: 1px solid #333;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            color: var(--text-color);
+            font-size: 3em;
+            margin: 0;
+            letter-spacing: 2px;
+        }
+        
+        p {
+            color: var(--secondary-color);
+            margin-top: 5px;
+        }
+
+        .controls {
+            margin-bottom: 40px;
+        }
+
+        #fetchButton {
+            background-color: var(--primary-color);
+            border: none;
+            color: var(--bg-color);
+            padding: 12px 30px;
+            font-size: 1.1em;
+            font-weight: 700;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        #fetchButton:hover {
+            transform: translateY(-3px);
+            background-color: var(--secondary-color);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        #fetchButton:disabled {
+            background-color: #444;
+            color: #888;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .chart-container {
+            width: 100%;
+            margin-bottom: 50px;
+            padding: 25px;
+            background-color: var(--card-bg-color);
+            border-radius: 12px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+            text-align: left;
+        }
+
+        .chart-container h2 {
+            color: var(--text-color);
+            font-size: 1.5em;
+            margin-top: 0;
+        }
+
+        .anime-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+            margin-top: 0;
+            min-height: 400px;
+        }
+
+        .anime-card {
+            background-color: var(--card-bg-color);
+            border: 1px solid #333;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            text-align: left;
+        }
+
+        .anime-card:hover {
+            transform: scale(1.03);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.6);
+        }
+
+        .anime-card img {
+            width: 100%;
+            height: 350px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .card-content {
+            padding: 15px;
+        }
+
+        .card-content h3 {
+            font-size: 1.2em;
+            margin: 0 0 10px;
+            color: var(--text-color);
+            height: 3em;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+        }
+        
+        .card-content p {
+            font-size: 1.1em;
+            color: var(--text-color); 
+        }
+        
+        .card-content .score-label {
+            font-weight: 700;
+            color: var(--text-color); 
+            display: inline-block;
+            margin-right: 5px;
+        }
+
+        .card-content .score-value {
+            font-weight: 700;
+            color: var(--text-color); 
+            display: inline-block;
+        }
+
+       
+        .loading-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            grid-column: 1 / -1;
+            padding: 50px 0;
+        }
+
+        .spinner {
+            border: 5px solid #333;
+            border-top: 5px solid var(--primary-color);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-message {
+            margin-top: 20px;
+            font-size: 1.2em;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AniList Top Anime</h1>
+            <p>ข้อมูลอนิเมะยอดนิยมและสถิติจาก AniList API</p>
+        </header>
+
+        <div class="controls">
+            <button id="fetchButton">ดึงข้อมูลอนิเมะ</button>
+        </div>
+
+        <div class="chart-container">
+            <h2>คะแนนเฉลี่ยอนิเมะ 10 อันดับแรก</h2>
+            <canvas id="animeScoreChart"></canvas>
+        </div>
+
+        <main class="anime-grid">
+            <p class="loading-message">กดปุ่ม "ดึงข้อมูลอนิเมะ" เพื่อเริ่มต้น</p>
+        </main>
+    </div>
+
+    <script>
+        const animeGrid = document.querySelector('.anime-grid');
+        const fetchButton = document.getElementById('fetchButton');
+
+        
+        const query = `
+            query {
+                Page(page: 1, perPage: 20) {
+                    media(type: ANIME, sort: POPULARITY_DESC) {
+                        id
+                        title {
+                            english
+                            romaji
+                        }
+                        coverImage {
+                            large
+                        }
+                        averageScore
+                    }
+                }
+            }
+        `;
+
+        
+        async function fetchAnime() {
+            fetchButton.disabled = true;
+            animeGrid.innerHTML = `
+                <div class="loading-container">
+                    <div class="spinner"></div>
+                    <p class="loading-message">กำลังโหลดข้อมูล...</p>
+                </div>
+            `;
+            
+            try {
+                const response = await fetch('https://graphql.anilist.co', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ query: query })
+                });
+                
+                const result = await response.json();
+                const animeList = result.data.Page.media;
+
+                if (animeList) {
+                    displayAnime(animeList);
+                    renderScoreChart(animeList);
+                } else {
+                    animeGrid.innerHTML = '<p class="loading-message">ไม่พบข้อมูลอนิเมะ</p>';
+                }
+            } catch (error) {
+                console.error('Error fetching anime data:', error);
+                animeGrid.innerHTML = '<p class="loading-message">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>';
+            } finally {
+                fetchButton.disabled = false;
+            }
+        }
+
+        
+        function displayAnime(animeList) {
+            animeGrid.innerHTML = ''; 
+
+            animeList.forEach(anime => {
+                const animeCard = document.createElement('div');
+                animeCard.classList.add('anime-card');
+
+                const title = anime.title.english || anime.title.romaji || 'ไม่ระบุชื่อ';
+                const coverImage = anime.coverImage.large || 'https://via.placeholder.com/400x550.png?text=No+Image';
+                const score = anime.averageScore !== null ? `${anime.averageScore}%` : 'N/A';
+
+                animeCard.innerHTML = `
+                    <img src="${coverImage}" alt="${title} cover">
+                    <div class="card-content">
+                        <h3>${title}</h3>
+                        <p><span class="score-label">คะแนนเฉลี่ย:</span> <span class="score-value">${score}</span></p>
+                    </div>
+                `;
+
+                animeGrid.appendChild(animeCard);
+            });
+        }
+
+        
+        function renderScoreChart(animeList) {
+            const top10Anime = animeList.slice(0, 10);
+            const labels = top10Anime.map(anime => anime.title.english || anime.title.romaji || 'N/A');
+            const data = top10Anime.map(anime => anime.averageScore || 0);
+
+            const ctx = document.getElementById('animeScoreChart').getContext('2d');
+            
+            const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary-color');
+            const secondaryColor = getComputedStyle(document.documentElement).getPropertyValue('--secondary-color');
+            const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-color');
+
+            if (window.myAnimeChart) {
+                window.myAnimeChart.destroy();
+            }
+
+            window.myAnimeChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'คะแนนเฉลี่ย',
+                        data: data,
+                        backgroundColor: primaryColor,
+                        borderColor: primaryColor,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false,
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: {
+                                color: '#333'
+                            },
+                            ticks: {
+                                color: textColor
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: textColor
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        fetchButton.addEventListener('click', fetchAnime);
+    </script>
+</body>
+</html>
